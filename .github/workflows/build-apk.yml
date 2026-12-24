@@ -18,6 +18,27 @@ jobs:
         run: |
           test -f IptvTv-source.zip
           unzip -q IptvTv-source.zip
+      - name: Fix missing IPTV widget parent style
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          resource_dirs = Path("iptv-tv").glob("**/src/main/res/values*")
+          patched = []
+          for directory in resource_dirs:
+              for xml_file in directory.glob("*.xml"):
+                  source = xml_file.read_text(encoding="utf-8")
+                  if re.search(r'<style\s+name=["\']Widget\.IptvTv\.\w+', source) and not re.search(r'<style\s+name=["\']Widget\.IptvTv["\']', source):
+                      if "</resources>" not in source:
+                          raise SystemExit(f"Unexpected resource XML structure: {xml_file}")
+                      source = source.replace("</resources>", '    <style name="Widget.IptvTv" />\n</resources>', 1)
+                      xml_file.write_text(source, encoding="utf-8")
+                      patched.append(str(xml_file))
+          if not patched:
+              raise SystemExit("Could not find Widget.IptvTv child styles to patch; inspect source resources.")
+          print("Added missing Widget.IptvTv parent style in:", ", ".join(patched))
+          PY
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
