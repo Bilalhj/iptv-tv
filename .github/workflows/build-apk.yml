@@ -16,11 +16,11 @@ jobs:
         uses: actions/checkout@v4
       - name: Extract project source
         run: |
-          test -f IptvTv-source.zip
-          unzip -q IptvTv-source.zip
+          test -f IptvTv-source2.zip
+          unzip -q IptvTv-source2.zip
           python3 - <<'PY'
           import zipfile
-          with zipfile.ZipFile("IptvTv-source.zip") as z:
+          with zipfile.ZipFile("IptvTv-source2.zip") as z:
               for name in z.namelist():
                   print("SOURCE_ENTRY:", name)
           PY
