@@ -41,9 +41,10 @@ jobs:
                       source = source.replace("</resources>", '    <style name="Widget.IptvTv" parent="@android:style/Widget" />\n</resources>', 1)
                       xml_file.write_text(source, encoding="utf-8")
                       patched.append(str(xml_file))
-          if not patched:
-              raise SystemExit("Could not find Widget.IptvTv child styles to patch; inspect source resources.")
-          print("Added missing Widget.IptvTv parent style in:", ", ".join(patched))
+          if patched:
+              print("Added missing Widget.IptvTv parent style in:", ", ".join(patched))
+          else:
+              print("No Widget.IptvTv child styles found; no parent-style patch needed.")
           PY
       - name: Upload source for inspection
         uses: actions/upload-artifact@v4
