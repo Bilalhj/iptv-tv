@@ -144,6 +144,16 @@ jobs:
       - name: Apply visual and channel-management enhancements
         run: |
           base64 -d .github/scripts/enhance.py.gz.b64 | gzip -d > /tmp/enhance.py
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("/tmp/enhance.py")
+          s = p.read_text()
+          s = s.replace(
+              "private val onClick: (ChannelEntity) -> Unit,\n    private val onLongClick: ((ChannelEntity) -> Unit)? = null",
+              "private val onLongClick: ((ChannelEntity) -> Unit)? = null,\n    private val onClick: (ChannelEntity) -> Unit"
+          )
+          p.write_text(s)
+          PY
           python3 /tmp/enhance.py
       - name: Set up JDK 17
         uses: actions/setup-java@v4
