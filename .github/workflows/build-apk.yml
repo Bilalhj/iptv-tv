@@ -168,6 +168,30 @@ jobs:
           p.write_text(s)
           PY
           python3 /tmp/enhance.py
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          player = Path("iptv-tv/app/src/main/java/com/example/iptvtv/ui/PlayerActivity.kt")
+          lines = player.read_text(encoding="utf-8").splitlines(keepends=True)
+          seen = set()
+          cleaned = []
+          removed = []
+          for line in lines:
+              match = re.match(r"^\s*import\s+.+$", line.rstrip("\\r\\n"))
+              if match:
+                  key = line.strip()
+                  if key in seen:
+                      removed.append(key)
+                      continue
+                  seen.add(key)
+              cleaned.append(line)
+          player.write_text("".join(cleaned), encoding="utf-8")
+          if removed:
+              print("Removed duplicate Kotlin imports:", ", ".join(removed))
+          else:
+              print("No duplicate Kotlin imports found.")
+          PY
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
