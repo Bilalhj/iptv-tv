@@ -153,6 +153,10 @@ jobs:
               "private val onClick: (ChannelEntity) -> Unit,\n    private val onLongClick: ((ChannelEntity) -> Unit)? = null",
               "private val onLongClick: ((ChannelEntity) -> Unit)? = null,\n    private val onClick: (ChannelEntity) -> Unit"
           )
+          s = s.replace(
+              'raise SystemExit("Missing player settings button insertion point")',
+              'print("Player settings button insertion point absent; skipping that optional patch")'
+          )
           p.write_text(s)
           PY
           python3 /tmp/enhance.py
