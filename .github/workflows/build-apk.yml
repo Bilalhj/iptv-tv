@@ -35,7 +35,7 @@ jobs:
           for directory in resource_dirs:
               for xml_file in directory.glob("*.xml"):
                   source = xml_file.read_text(encoding="utf-8")
-                  if re.search(r'<style\s+name=["\\']Widget\\.IptvTv\\.\w+', source) and not re.search(r'<style\s+name=["\\']Widget\\.IptvTv["\\']', source):
+                  if re.search(r'<style\s+name=["\']Widget\.IptvTv\.\w+', source) and not re.search(r'<style\s+name=["\']Widget\.IptvTv["\']', source):
                       if "</resources>" not in source:
                           raise SystemExit(f"Unexpected resource XML structure: {xml_file}")
                       source = source.replace("</resources>", '    <style name="Widget.IptvTv" parent="@android:style/Widget" />\n</resources>', 1)
@@ -45,6 +45,12 @@ jobs:
               raise SystemExit("Could not find Widget.IptvTv child styles to patch; inspect source resources.")
           print("Added missing Widget.IptvTv parent style in:", ", ".join(patched))
           PY
+      - name: Upload source for inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: iptv-tv-source-inspection
+          path: iptv-tv/app/src/main/java
+          retention-days: 1
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
