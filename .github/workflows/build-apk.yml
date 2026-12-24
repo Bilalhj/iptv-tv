@@ -51,6 +51,92 @@ jobs:
           name: iptv-tv-source-inspection
           path: iptv-tv/app/src/main/java
           retention-days: 1
+      - name: Bundle playlist and seed first launch
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import base64
+          import gzip
+
+          encoded = Path("playlist.m3u.gz.b64").read_text().strip()
+          playlist = gzip.decompress(base64.b64decode(encoded))
+          assets = Path("iptv-tv/app/src/main/assets")
+          assets.mkdir(parents=True, exist_ok=True)
+          (assets / "default_playlist.m3u").write_bytes(playlist)
+
+          app_file = Path("iptv-tv/app/src/main/java/com/example/iptvtv/IptvApp.kt")
+          app = app_file.read_text()
+          app = app.replace(
+              "import com.example.iptvtv.data.settings.SettingsStore",
+              "import com.example.iptvtv.data.settings.SettingsStore\\nimport kotlinx.coroutines.flow.first"
+          )
+          marker = "    val settingsStore: SettingsStore by lazy { SettingsStore(this) }"
+          addition = marker + """
+
+              suspend fun ensureDefaultPlaylist() {
+                  if (repository.observeChannels().first().isNotEmpty()) return
+                  val playlist = assets.open("default_playlist.m3u")
+                      .bufferedReader(Charsets.UTF_8).use { it.readText() }
+                  repository.importBundledPlaylist("Default channels", playlist)
+              }"""
+          if "suspend fun ensureDefaultPlaylist()" not in app:
+              if marker not in app:
+                  raise SystemExit("Could not locate IptvApp settingsStore insertion point")
+              app = app.replace(marker, addition, 1)
+          app_file.write_text(app)
+
+          repo_file = Path("iptv-tv/app/src/main/java/com/example/iptvtv/data/ChannelRepository.kt")
+          repo = repo_file.read_text()
+          marker = "    suspend fun importPlaylist(url: String, name: String?): SyncResult {"
+          method = """    suspend fun importBundledPlaylist(name: String, content: String): SyncResult {
+              val entries = M3uParser.parse(content)
+              if (entries.isEmpty()) throw IOException("No valid stream entries found in bundled playlist")
+              val now = System.currentTimeMillis()
+              val sourceUrl = "asset://default-playlist"
+              return db.withTransaction {
+                  val existing = playlistDao.findByUrl(sourceUrl)
+                  val playlistId = if (existing != null) {
+                      playlistDao.update(existing.copy(name = name, lastSyncedAt = now))
+                      existing.id
+                  } else {
+                      playlistDao.insert(PlaylistEntity(name = name, sourceUrl = sourceUrl, lastSyncedAt = now))
+                  }
+                  syncEntries(playlistId, entries)
+              }
+          }
+
+  """
+          if "suspend fun importBundledPlaylist(" not in repo:
+              if marker not in repo:
+                  raise SystemExit("Could not locate playlist import insertion point")
+              repo = repo.replace(marker, method + marker, 1)
+          repo = repo.replace(
+              "        for (playlist in playlistDao.getAll()) {",
+              "        for (playlist in playlistDao.getAll()) {\\n            if (playlist.sourceUrl.startsWith(\\"asset://\\")) continue",
+              1
+          )
+          repo_file.write_text(repo)
+
+          player_file = Path("iptv-tv/app/src/main/java/com/example/iptvtv/ui/PlayerActivity.kt")
+          player = player_file.read_text()
+          old = """        lifecycleScope.launch {
+              iptvApp.repository.observeEnabledChannels().collect { list -> onChannelsChanged(list) }
+          }"""
+          new = """        lifecycleScope.launch {
+              try {
+                  iptvApp.ensureDefaultPlaylist()
+              } catch (e: Exception) {
+                  showStatus("Default playlist import failed: ${e.message ?: "unknown error"}")
+              }
+              iptvApp.repository.observeEnabledChannels().collect { list -> onChannelsChanged(list) }
+          }"""
+          if old in player:
+              player = player.replace(old, new, 1)
+          elif "iptvApp.ensureDefaultPlaylist()" not in player:
+              raise SystemExit("Could not locate PlayerActivity channel collection block")
+          player_file.write_text(player)
+          print(f"Bundled {len(playlist)} bytes of default M3U playlist")
+          PY
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
