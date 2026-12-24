@@ -35,10 +35,10 @@ jobs:
           for directory in resource_dirs:
               for xml_file in directory.glob("*.xml"):
                   source = xml_file.read_text(encoding="utf-8")
-                  if re.search(r'<style\\s+name=["\\']Widget\\.IptvTv\\.\\w+', source) and not re.search(r'<style\\s+name=["\\']Widget\\.IptvTv["\\']', source):
+                  if re.search(r'<style\s+name=["\\']Widget\\.IptvTv\\.\w+', source) and not re.search(r'<style\s+name=["\\']Widget\\.IptvTv["\\']', source):
                       if "</resources>" not in source:
                           raise SystemExit(f"Unexpected resource XML structure: {xml_file}")
-                      source = source.replace("</resources>", '    <style name="Widget.IptvTv" parent="@android:style/Widget" />\\n</resources>', 1)
+                      source = source.replace("</resources>", '    <style name="Widget.IptvTv" parent="@android:style/Widget" />\n</resources>', 1)
                       xml_file.write_text(source, encoding="utf-8")
                       patched.append(str(xml_file))
           if not patched:
