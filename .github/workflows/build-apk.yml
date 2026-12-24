@@ -153,13 +153,20 @@ jobs:
               "private val onClick: (ChannelEntity) -> Unit,\n    private val onLongClick: ((ChannelEntity) -> Unit)? = null",
               "private val onLongClick: ((ChannelEntity) -> Unit)? = null,\n    private val onClick: (ChannelEntity) -> Unit"
           )
-          s = s.replace(
-              'raise SystemExit("Missing player settings button insertion point")',
-              'print("Player settings button insertion point absent; skipping that optional patch")'
-          )
+          old_guard = """if old not in s: raise SystemExit('Missing player settings button insertion point')
+          p.write_text(s.replace(old, new, 1))"""
+          new_guard = """if old in s:
+              s = s.replace(old, new, 1)
+          elif 'android:id="@+id/btnSettings"' in s and 'android:id="@+id/btnQuality"' in s:
+              print('Player settings and quality controls already exist; preserving layout.')
+          else:
+              raise SystemExit('Could not safely add player quality control')
+          p.write_text(s)"""
+          if old_guard not in s:
+              raise SystemExit("Could not locate exact player-layout guard in enhancement script")
+          s = s.replace(old_guard, new_guard, 1)
           p.write_text(s)
           PY
-          grep -n -B 35 -A 35 'Missing player settings button insertion point' /tmp/enhance.py
           python3 /tmp/enhance.py
       - name: Set up JDK 17
         uses: actions/setup-java@v4
