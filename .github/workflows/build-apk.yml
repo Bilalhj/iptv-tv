@@ -67,8 +67,9 @@ jobs:
           app_file = Path("iptv-tv/app/src/main/java/com/example/iptvtv/IptvApp.kt")
           app = app_file.read_text()
           app = app.replace(
-              "import com.example.iptvtv.data.settings.SettingsStore",
-              "import com.example.iptvtv.data.settings.SettingsStore\\nimport kotlinx.coroutines.flow.first"
+              """import com.example.iptvtv.data.settings.SettingsStore""",
+              """import com.example.iptvtv.data.settings.SettingsStore
+          import kotlinx.coroutines.flow.first"""
           )
           marker = "    val settingsStore: SettingsStore by lazy { SettingsStore(this) }"
           addition = marker + """
@@ -105,14 +106,15 @@ jobs:
               }
           }
 
-  """
+          """
           if "suspend fun importBundledPlaylist(" not in repo:
               if marker not in repo:
                   raise SystemExit("Could not locate playlist import insertion point")
               repo = repo.replace(marker, method + marker, 1)
           repo = repo.replace(
-              "        for (playlist in playlistDao.getAll()) {",
-              "        for (playlist in playlistDao.getAll()) {\\n            if (playlist.sourceUrl.startsWith(\\"asset://\\")) continue",
+              """        for (playlist in playlistDao.getAll()) {""",
+              """        for (playlist in playlistDao.getAll()) {
+                      if (playlist.sourceUrl.startsWith("asset://")) continue""",
               1
           )
           repo_file.write_text(repo)
@@ -120,16 +122,16 @@ jobs:
           player_file = Path("iptv-tv/app/src/main/java/com/example/iptvtv/ui/PlayerActivity.kt")
           player = player_file.read_text()
           old = """        lifecycleScope.launch {
-              iptvApp.repository.observeEnabledChannels().collect { list -> onChannelsChanged(list) }
-          }"""
+                      iptvApp.repository.observeEnabledChannels().collect { list -> onChannelsChanged(list) }
+                  }"""
           new = """        lifecycleScope.launch {
-              try {
-                  iptvApp.ensureDefaultPlaylist()
-              } catch (e: Exception) {
-                  showStatus("Default playlist import failed: ${e.message ?: "unknown error"}")
-              }
-              iptvApp.repository.observeEnabledChannels().collect { list -> onChannelsChanged(list) }
-          }"""
+                      try {
+                          iptvApp.ensureDefaultPlaylist()
+                      } catch (e: Exception) {
+                          showStatus("Default playlist import failed: ${e.message ?: "unknown error"}")
+                      }
+                      iptvApp.repository.observeEnabledChannels().collect { list -> onChannelsChanged(list) }
+                  }"""
           if old in player:
               player = player.replace(old, new, 1)
           elif "iptvApp.ensureDefaultPlaylist()" not in player:
